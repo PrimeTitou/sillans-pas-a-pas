@@ -1,0 +1,177 @@
+{
+  "meta": {
+    "source": "Circuit officiel — Département du Var (storymap maps.var.fr)",
+    "centre": [43.5655, 6.1825],
+    "zoom": 15
+  },
+  "poi": [
+    {
+      "id": "depart",
+      "numero": 1,
+      "nom": "Début du circuit",
+      "coordonnees": [43.5669, 6.1803],
+      "categorie": "histoire",
+      "description": "Point de départ au niveau de l'église, repère central du village. Le parcours est sportif : prévoyez de bonnes chaussures et de l'eau en quantité.",
+      "anecdote": "Le circuit est déconseillé aux personnes enceintes ou cardiaques en raison du dénivelé.",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "bastidon-oliveraie",
+      "numero": 2,
+      "nom": "Le Bastidon et l'oliveraie",
+      "coordonnees": [43.5656, 6.1809],
+      "categorie": "histoire",
+      "description": "Témoins de l'exploitation agricole du site, le bastidon et son oliveraie rappellent la vie rurale d'autrefois.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "canaux-irrigation",
+      "numero": 3,
+      "nom": "Canaux d'irrigation",
+      "coordonnees": [43.5644, 6.1827],
+      "categorie": "eau",
+      "description": "Creusés dans le travertin, ces canaux témoignent de l'enjeu d'irrigation des terres sur un territoire difficile à mettre en culture.",
+      "anecdote": "Le travertin est une roche calcaire déposée par les eaux pétrifiantes de la Bresque.",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "le-tuf",
+      "numero": 4,
+      "nom": "Le tuf",
+      "coordonnees": [43.5630, 6.1832],
+      "categorie": "geologie",
+      "description": "Des murets en tuf permettent d'observer cette roche poreuse et de faible densité, et de comprendre sa formation.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "panorama",
+      "numero": 5,
+      "nom": "Panorama",
+      "coordonnees": [43.5626, 6.1844],
+      "categorie": "eau",
+      "description": "Vue sur la cascade. L'occasion d'aborder la fontaine pétrifiante et la fragilité de la falaise.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": true
+    },
+    {
+      "id": "passerelle",
+      "numero": 6,
+      "nom": "La passerelle",
+      "coordonnees": [43.5631, 6.1845],
+      "categorie": "biodiversite",
+      "description": "Zone d'attente en amont de la passerelle, filtrée par les écogardes. On y aborde l'écologie du cours d'eau, la ripisylve et la couleur turquoise de l'eau.",
+      "anecdote": "La ripisylve est la végétation qui borde les cours d'eau ; elle abrite une biodiversité riche.",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "belvedere",
+      "numero": 7,
+      "nom": "Le belvédère",
+      "coordonnees": [43.5635, 6.1864],
+      "categorie": "biodiversite",
+      "description": "Belvédère sur la cascade. On y évoque les sujets liés au site, dont la présence de chiroptères (chauves-souris).",
+      "anecdote": "Les chauves-souris trouvent refuge dans les cavités des falaises de travertin.",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "usine-hydroelectrique",
+      "numero": 8,
+      "nom": "L'usine hydroélectrique",
+      "coordonnees": [43.5643, 6.1864],
+      "categorie": "histoire",
+      "description": "Sur le chemin du retour, une ancienne conduite d'eau permet d'aborder l'histoire de la commune.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "la-bresque",
+      "numero": 9,
+      "nom": "La Bresque",
+      "coordonnees": [43.5663, 6.1829],
+      "categorie": "eau",
+      "description": "La rivière à l'origine de la cascade. On peut évoquer sa source, son régime et la biodiversité qu'on y trouve.",
+      "anecdote": "Ce sont les eaux pétrifiantes de la Bresque qui forment les travertins.",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "ancienne-gare",
+      "numero": 10,
+      "nom": "L'ancienne gare d'Aups-Sillans",
+      "coordonnees": [43.5678, 6.1799],
+      "categorie": "histoire",
+      "description": "Témoin du développement de la commune et de son lien avec la préfecture.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "lavoir",
+      "numero": 11,
+      "nom": "Le lavoir communal",
+      "coordonnees": [43.5683, 6.1781],
+      "categorie": "histoire",
+      "description": "Une fois la Bresque traversée, on emprunte la Rue des Remparts jusqu'au lavoir communal.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "remparts",
+      "numero": 12,
+      "nom": "Le pied des remparts",
+      "coordonnees": [43.5678, 6.1778],
+      "categorie": "histoire",
+      "description": "Au pied des anciens remparts du village.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "mairie",
+      "numero": 13,
+      "nom": "La Mairie",
+      "coordonnees": [43.5674, 6.1794],
+      "categorie": "histoire",
+      "description": "L'ancien château de la commune, aujourd'hui mairie de Sillans-la-Cascade.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    },
+    {
+      "id": "grande-rue",
+      "numero": 14,
+      "nom": "La grande rue",
+      "coordonnees": [43.5679, 6.1796],
+      "categorie": "histoire",
+      "description": "Au croisement avec la grande place et la rue de l'abreuvoir.",
+      "anecdote": "",
+      "media": "",
+      "visite": false,
+      "alerte": false
+    }
+  ]
+}

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <!-- Mobile first : viewport adapté + zone sûre iOS -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Sillans pas à pas</title>
+
+  <!-- Polices : Playfair Display (titres) + Figtree (corps) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Figtree:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <!-- Leaflet — carte interactive -->
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
+  <script defer
+          src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ÉCRAN DE CHARGEMENT -->
+  <!-- Reproduit la maquette : mascotte (gif) + spinner + message d'accueil -->
+  <div id="loading-screen" class="loading-screen">
+
+    <!-- Mascotte animée : le piou qui bat des ailes -->
+    <img
+      src="Assets/mascotte-piou.gif"
+      alt="Piou, la mascotte de Sillans pas à pas"
+      class="loading-mascotte">
+
+    <!-- Spinner circulaire (turquoise + vert émeraude) -->
+    <div class="loading-spinner" aria-hidden="true"></div>
+
+    <!-- Message d'accueil -->
+    <p class="loading-message">
+      N'oubliez pas de vous hydrater !<br>
+      <span class="loading-message-sub">(ne buvez pas la cascade)</span>
+    </p>
+  </div>
+
+  <!-- UI PRINCIPALE (apparaît après le chargement) -->
+  <main id="app" class="ui-principale" hidden>
+
+    <!-- ÉCRAN 1 : Première page — proposition de téléchargement hors-ligne -->
+    <section id="first-page" class="ecran first-page">
+
+      <!-- Bloc mascotte + accroche -->
+      <div class="first-page-intro">
+        <img
+          src="Assets/piou-showing.png"
+          alt="Piou, la mascotte de Sillans pas à pas"
+          class="first-page-mascotte">
+        <p class="first-page-accroche">
+          Il n'y a pas de connexion sur place,
+          <strong>prenez les devants !</strong>
+        </p>
+      </div>
+
+      <!-- Bouton de téléchargement du contenu -->
+      <button id="btn-telecharger" class="btn-telecharger" type="button">
+        <span>Télécharger le contenu</span>
+        <!-- Icône download -->
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+      </button>
+
+      <!-- Explication sous le bouton -->
+      <p class="first-page-aide">
+        Télécharger le contenu vous permet d'y avoir accès même sans connexion !
+      </p>
+
+      <!-- Lien : continuer sans télécharger -->
+      <a href="#" id="lien-sans-dl" class="first-page-lien">
+        Je veux juste voir l'appli
+      </a>
+    </section>
+
+    <!-- ÉCRAN 2 : Téléchargement en cours — progression -->
+    <section id="ecran-dl" class="ecran ecran-dl" hidden>
+      <!-- Cercle de progression (SVG) avec pourcentage au centre -->
+      <div class="dl-cercle">
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <!-- Dégradé turquoise → vert (couleur de l'eau de la cascade) -->
+          <defs>
+            <linearGradient id="dl-degrade" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3bbfb0"/>
+              <stop offset="100%" stop-color="#2d8a6e"/>
+            </linearGradient>
+          </defs>
+          <!-- Anneau de fond -->
+          <circle class="dl-anneau-fond" cx="60" cy="60" r="52"/>
+          <!-- Anneau de progression (animé via JS) -->
+          <circle class="dl-anneau-progress" cx="60" cy="60" r="52"/>
+        </svg>
+        <span class="dl-pourcent" id="dl-pourcent">0%</span>
+      </div>
+      <p class="dl-texte">Téléchargement en cours...</p>
+    </section>
+
+    <!-- ÉCRAN 3 : Page principale (accueil + présentation du parcours) -->
+    <section id="main" class="main" hidden>
+
+      <!-- 3.1 — HERO : cascade en fond + accroche -->
+      <header class="main-hero">
+        <div class="main-hero-top">
+          <img src="Assets/logo.png" alt="Sillans pas à pas" class="main-logo">
+          <p class="main-hero-badge">369 hectares.<br>3 000 ans d'histoire</p>
+        </div>
+
+        <h1 class="main-hero-titre">
+          Que cache<br>vraiment<br>
+          <span class="accent-turq">Sillans ?</span>
+        </h1>
+
+        <!-- Bouton COMMENCER (vers la visite) -->
+        <button class="btn-commencer" type="button" data-action="commencer">
+          <span>COMMENCER</span>
+          <!-- Icône Lucide : arrow-right -->
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+          </svg>
+        </button>
+      </header>
+
+      <!-- 3.2 — PRÉSENTATION : bienvenue + guide + stats -->
+      <div class="main-presentation">
+        <h2 class="main-titre-section">
+          Bienvenue à<br><span class="serif">Sillans-la Cascade</span>
+        </h2>
+
+        <!-- Carte « Piou, votre guide » -->
+        <article class="carte-guide">
+          <img src="Assets/piou-chilling.png" alt="Piou" class="carte-guide-piou">
+          <div class="carte-guide-texte">
+            <h3 class="carte-guide-titre">Piou, votre guide</h3>
+            <p class="carte-guide-citation">
+              «&nbsp;Suivez-moi sur le sentier, je vous montre tout sans abimer la nature&nbsp;»
+            </p>
+          </div>
+        </article>
+
+        <!-- Stats du parcours -->
+        <div class="main-stats">
+          <div class="stat">
+            <!-- Lucide : route -->
+            <svg class="ico stat-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>
+            </svg>
+            <span class="stat-valeur">3.1 km</span>
+            <span class="stat-label">Distance</span>
+          </div>
+          <div class="stat">
+            <!-- Lucide : timer -->
+            <svg class="ico stat-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>
+            </svg>
+            <span class="stat-valeur">1h30</span>
+            <span class="stat-label">Durée</span>
+          </div>
+          <div class="stat">
+            <!-- Lucide : mountain -->
+            <svg class="ico stat-ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m8 3 4 8 5-5 5 15H2L8 3z"/>
+            </svg>
+            <span class="stat-valeur">52m</span>
+            <span class="stat-label">Dénivelé</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.3 — À SAVOIR : fond eau turquoise + consignes + FAQ -->
+      <div class="main-savoir">
+        <article class="carte-savoir">
+          <h2 class="carte-savoir-titre">À savoir</h2>
+          <p class="carte-savoir-texte">
+            Ce parcours est sportif avec un dénivelé important, pensez à emporter
+            de l'eau en quantité suffisante pour bien vous hydrater. Notez également
+            que la baignade est strictement interdite sur l'ensemble du site.
+            Bonne randonnée&nbsp;!
+          </p>
+        </article>
+
+        <button class="btn-commencer" type="button" data-action="commencer">
+          <span>COMMENCER</span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+          </svg>
+        </button>
+
+        <!-- FAQ : questions repliables -->
+        <ul class="main-faq">
+          <li class="faq-item">
+            <button class="faq-question" type="button">
+              <span>Il y a de la connexion sur place ?</span>
+              <!-- Lucide : chevron-down -->
+              <svg class="ico faq-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-reponse">
+              <p>La connexion est très limitée dans le vallon. Pensez à télécharger le contenu avant de partir&nbsp;!</p>
+            </div>
+          </li>
+          <li class="faq-item">
+            <button class="faq-question" type="button">
+              <span>Combien dure le parcours ?</span>
+              <svg class="ico faq-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-reponse">
+              <p>Comptez environ 1h30 pour les 3.1 km, sans compter les pauses aux points d'intérêt.</p>
+            </div>
+          </li>
+          <li class="faq-item">
+            <button class="faq-question" type="button">
+              <span>Il y a des endroits pour manger ?</span>
+              <svg class="ico faq-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+            <div class="faq-reponse">
+              <p>Le village de Sillans propose quelques commerces. Sur le sentier, prévoyez votre pique-nique et remportez vos déchets.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+    </section>
+
+    <!-- ÉCRAN 4 : Carte interactive (visite guidée) -->
+    <section id="carte-ecran" class="carte-ecran" hidden>
+
+      <!-- En-tête : empreinte (gauche) · nom (centre) · écusson du Var (droite) -->
+      <header class="carte-header">
+        <img src="Assets/logo-empreinte.png" alt="" class="carte-header-empreinte">
+        <span class="carte-header-titre">Sillans <em>pas à pas</em></span>
+        <img src="Assets/logo-departement.png" alt="Département du Var" class="carte-header-var">
+      </header>
+
+      <!-- Conteneur de la carte Leaflet -->
+      <div id="carte" class="carte-leaflet"></div>
+
+      <!-- Contrôles carte : zoom + recentrer, empilés à droite -->
+      <div class="carte-controles">
+        <button class="carte-zoom-btn" id="btn-zoom-in" type="button" aria-label="Zoom avant">+</button>
+        <button class="carte-zoom-btn" id="btn-zoom-out" type="button" aria-label="Zoom arrière">−</button>
+        <button id="btn-recentrer" class="btn-recentrer" type="button" aria-label="Recentrer sur le circuit">
+        <!-- Lucide : locate -->
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+          <path d="M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/>
+        </svg>
+        </button>
+      </div>
+
+      <!-- Mini carte flottante (1er clic sur un marqueur) -->
+      <div id="poi-mini" class="poi-mini" hidden>
+        <button class="poi-mini-fermer" type="button" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+               stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+        <h3 class="poi-mini-titre" id="poi-mini-titre">—</h3>
+        <div class="poi-mini-photo-wrap">
+          <img id="poi-mini-photo" class="poi-mini-photo" src="" alt="">
+        </div>
+      </div>
+
+      <!-- Bottom sheet : fiche d'un point d'intérêt -->
+      <div id="poi-sheet" class="poi-sheet" hidden aria-modal="true" role="dialog">
+        <!-- Fond semi-transparent cliquable pour fermer -->
+        <div class="poi-sheet-overlay"></div>
+
+        <!-- Panneau coulissant -->
+        <div class="poi-sheet-panneau">
+          <!-- Poignée (drag handle) -->
+          <div class="poi-sheet-poignee" aria-hidden="true"></div>
+
+          <!-- Bouton fermer -->
+          <button class="poi-sheet-fermer" type="button" aria-label="Fermer">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+                 stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+
+          <!-- Titre du POI -->
+          <h2 class="poi-sheet-titre" id="poi-sheet-titre">—</h2>
+
+          <!-- Photo -->
+          <div class="poi-sheet-photo-wrap">
+            <img id="poi-sheet-photo" class="poi-sheet-photo" src="" alt="">
+          </div>
+
+          <!-- Lecteur audio -->
+          <div class="poi-sheet-audio">
+            <button class="poi-audio-btn" id="poi-audio-btn" type="button" aria-label="Lecture">
+              <!-- Icône play (remplacée par pause en JS) -->
+              <svg class="ico-play" viewBox="0 0 24 24" width="28" height="28"
+                   fill="currentColor" aria-hidden="true">
+                <polygon points="5,3 19,12 5,21"/>
+              </svg>
+              <svg class="ico-pause" viewBox="0 0 24 24" width="28" height="28"
+                   fill="currentColor" aria-hidden="true" style="display:none">
+                <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+              </svg>
+            </button>
+            <div class="poi-audio-info">
+              <span class="poi-audio-label" id="poi-audio-label">Audio</span>
+              <!-- Forme d'onde décorative -->
+              <div class="poi-audio-ondes" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transcription repliable -->
+          <button class="poi-transcription-btn" id="poi-transcription-btn" type="button">
+            Afficher la transcription
+          </button>
+          <div class="poi-transcription" id="poi-transcription" hidden>
+            <p id="poi-transcription-texte"></p>
+          </div>
+
+          <!-- Conseils de Piou -->
+          <div class="poi-piou">
+            <img src="Assets/piou-chilling.png" alt="Piou" class="poi-piou-img">
+            <div class="poi-piou-bulle">
+              <p class="poi-piou-titre">Les conseils de Piou :</p>
+              <p class="poi-piou-texte" id="poi-piou-texte">—</p>
+            </div>
+          </div>
+
+          <!-- Bouton quiz -->
+          <button class="poi-btn-quiz" id="poi-btn-quiz" type="button">
+            Testez vos connaissances
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+                 stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barre de navigation basse -->
+      <nav class="bottom-nav">
+        <button class="nav-item" type="button" data-vue="accueil" aria-label="Accueil">
+          <!-- Lucide : home -->
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>
+          </svg>
+        </button>
+        <button class="nav-item nav-item--actif" type="button" data-vue="carte" aria-label="Carte">
+          <!-- Lucide : map -->
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>
+          </svg>
+        </button>
+        <button class="nav-item" type="button" data-vue="checklist" aria-label="Progression">
+          <!-- Lucide : check-square -->
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </button>
+      </nav>
+
+    </section>
+
+  </main>
+
+  <!-- ÉCRAN QUIZ -->
+  <div id="quiz-ecran" class="quiz-ecran" hidden>
+
+    <!-- Header identique aux autres écrans -->
+    <header class="carte-header quiz-header">
+      <img src="Assets/logo-empreinte.png" alt="" class="carte-header-empreinte">
+      <span class="carte-header-titre">Sillans <em>pas à pas</em></span>
+      <img src="Assets/logo-departement.png" alt="Département du Var" class="carte-header-var">
+    </header>
+
+    <!-- ÉTAPE 1 : Intro -->
+    <div id="quiz-intro" class="quiz-page quiz-fond-zebre">
+      <h1 class="quiz-titre-principal">Quizz</h1>
+      <p class="quiz-accroche">Vous avez vu. Vous avez entendu.<br>Qu'avez-vous retenu&nbsp;?</p>
+
+      <div class="quiz-themes-carte">
+        <h2 class="quiz-themes-titre">Les thèmes abordés&nbsp;:</h2>
+        <div class="quiz-themes-corps">
+          <!-- Piou à gauche -->
+          <img src="Assets/piou branche.png" alt="Piou" class="quiz-piou-branche">
+          <!-- Grille 2×2 à droite -->
+          <div class="quiz-themes-grille">
+            <div class="quiz-theme-item">
+              <span class="quiz-theme-emoji">🪨</span>
+              <span class="quiz-theme-label"><em>La roche</em></span>
+            </div>
+            <div class="quiz-theme-item">
+              <span class="quiz-theme-emoji">📜</span>
+              <span class="quiz-theme-label"><em>L'histoire</em></span>
+            </div>
+            <div class="quiz-theme-item">
+              <span class="quiz-theme-emoji">🐦</span>
+              <span class="quiz-theme-label"><em>La faune</em></span>
+            </div>
+            <div class="quiz-theme-item">
+              <span class="quiz-theme-emoji">💧</span>
+              <span class="quiz-theme-label"><em>L'eau</em></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="quiz-meta">10 questions · 5 minutes</p>
+
+      <button class="quiz-btn-commencer" id="quiz-btn-commencer" type="button">
+        Commencer le quizz
+      </button>
+    </div>
+
+    <!-- ÉTAPE 2 : Question -->
+    <div id="quiz-question" class="quiz-page quiz-fond-zebre" hidden>
+
+      <!-- Espace caméra + compteur -->
+      <div class="quiz-question-top">
+        <p class="quiz-compteur" id="quiz-compteur">Question 1/10</p>
+        <!-- Timer + Piou côte à côte -->
+        <div class="quiz-timer-piou">
+          <img src="Assets/piou book.png" alt="Piou" class="quiz-piou-book" id="quiz-piou-book">
+          <div class="quiz-timer-wrap">
+            <svg class="quiz-timer-svg" viewBox="0 0 100 100">
+              <circle class="quiz-timer-fond" cx="50" cy="50" r="44"/>
+              <circle class="quiz-timer-arc" id="quiz-timer-arc" cx="50" cy="50" r="44"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question -->
+      <p class="quiz-question-texte" id="quiz-question-texte">—</p>
+
+      <!-- Grille 4 choix -->
+      <div class="quiz-choix-grille" id="quiz-choix-grille">
+        <button class="quiz-choix" type="button" data-idx="0"></button>
+        <button class="quiz-choix" type="button" data-idx="1"></button>
+        <button class="quiz-choix" type="button" data-idx="2"></button>
+        <button class="quiz-choix" type="button" data-idx="3"></button>
+      </div>
+
+      <!-- Bouton valider -->
+      <button class="quiz-btn-valider" id="quiz-btn-valider" type="button" disabled>
+        Valider
+      </button>
+    </div>
+
+    <!-- ÉTAPE 3 : Résultats -->
+    <div id="quiz-result" class="quiz-page quiz-fond-zebre" hidden>
+      <div class="quiz-result-haut">
+        <!-- Cercle score -->
+        <div class="quiz-score-cercle-wrap">
+          <svg viewBox="0 0 120 120" width="140" height="140">
+            <circle class="quiz-score-fond" cx="60" cy="60" r="52"/>
+            <circle class="quiz-score-arc" id="quiz-score-arc" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="quiz-score-texte">
+            <span class="quiz-score-label">Résultats</span>
+            <span class="quiz-score-valeur" id="quiz-score-valeur">0/10</span>
+          </div>
+        </div>
+        <!-- Piou content -->
+        <img src="Assets/piou-chilling.png" alt="Piou" class="quiz-result-piou">
+      </div>
+
+      <p class="quiz-result-message" id="quiz-result-message">Bravo, Piou est fier de toi</p>
+
+      <!-- Récap question par question -->
+      <ul class="quiz-recap" id="quiz-recap"></ul>
+
+      <button class="quiz-btn-rejouer" id="quiz-btn-rejouer" type="button">Rejouer</button>
+      <button class="quiz-btn-accueil" id="quiz-btn-accueil" type="button">
+        Retour à la carte
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Bottom nav identique -->
+    <nav class="bottom-nav quiz-bottom-nav">
+      <button class="nav-item" type="button" data-quiz-vue="accueil" aria-label="Accueil">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>
+        </svg>
+      </button>
+      <button class="nav-item" type="button" data-quiz-vue="carte" aria-label="Carte">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>
+        </svg>
+      </button>
+      <button class="nav-item nav-item--actif" type="button" data-quiz-vue="quiz" aria-label="Quiz">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+      </button>
+    </nav>
+  </div>
+
+  <script src="js/script.js"></script>
+</body>
+</html>

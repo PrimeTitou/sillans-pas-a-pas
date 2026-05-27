@@ -1,0 +1,85 @@
+{
+  "themes": ["La roche", "L'histoire", "La faune", "L'eau"],
+  "questions": [
+    {
+      "id": 1,
+      "question": "Quelle roche poreuse est formée par les eaux pétrifiantes de la Bresque ?",
+      "choix": ["Le granit", "Le travertin", "Le basalte", "Le calcaire cristallin"],
+      "bonne": 1,
+      "theme": "La roche",
+      "explication": "Le travertin est une roche calcaire poreuse formée par les dépôts minéraux des eaux de la Bresque. On le retrouve partout sur le site sous forme de murets, de falaises et de canaux."
+    },
+    {
+      "id": 2,
+      "question": "Pourquoi se baigner est-il dangereux pour vous et pour l'environnement ?",
+      "choix": ["Il y a des requins", "L'eau est froide", "Il y a Jean Boule (pire que les requins)", "Le site est très sensible à l'érosion et aux éboulements"],
+      "bonne": 3,
+      "theme": "L'eau",
+      "explication": "La baignade est strictement interdite. Les berges sont extrêmement fragiles et les chutes de blocs depuis la falaise de travertin sont imprévisibles. La fréquentation intensive détruit aussi la végétation riveraine."
+    },
+    {
+      "id": 3,
+      "question": "Quel oiseau rare peut-on observer sur le site de Sillans-la-Cascade ?",
+      "choix": ["L'aigle royal", "Le Rollier d'Europe", "Le flamant rose", "La cigogne blanche"],
+      "bonne": 1,
+      "theme": "La faune",
+      "explication": "Le Rollier d'Europe est un oiseau aux couleurs éclatantes (bleu et roux) qui niche dans les vieilles cavités. Il est de plus en plus rare en France et sa présence à Sillans témoigne de la richesse de l'ENS."
+    },
+    {
+      "id": 4,
+      "question": "À quelle époque remontent les premières traces d'occupation humaine à Sillans ?",
+      "choix": ["Le Moyen Âge", "L'époque romaine", "L'Âge du Bronze", "La Renaissance"],
+      "bonne": 2,
+      "theme": "L'histoire",
+      "explication": "Des vestiges de l'Âge du Bronze ont été découverts sur le site, témoignant d'une occupation humaine vieille de plus de 3 000 ans. Une villa gallo-romaine a également été identifiée dans la vallée."
+    },
+    {
+      "id": 5,
+      "question": "Comment s'appelle la rivière qui forme la cascade de Sillans ?",
+      "choix": ["L'Argens", "Le Verdon", "La Bresque", "L'Issole"],
+      "bonne": 2,
+      "theme": "L'eau",
+      "explication": "La Bresque est un affluent de l'Argens. C'est elle qui, en se déversant depuis la falaise de travertin, forme la célèbre cascade de 42 mètres de hauteur dont l'eau prend cette couleur turquoise caractéristique."
+    },
+    {
+      "id": 6,
+      "question": "Quelle est la particularité de la végétation qui borde les cours d'eau ?",
+      "choix": ["Elle est appelée la garrigue", "C'est la ripisylve, riche en biodiversité", "Elle pousse uniquement en altitude", "Elle est composée uniquement de pins"],
+      "bonne": 1,
+      "theme": "La faune",
+      "explication": "La ripisylve est la végétation qui borde les cours d'eau (du latin ripa : rive). Elle forme un couloir de vie exceptionnel qui abrite de nombreuses espèces animales et végétales, et protège les berges de l'érosion."
+    },
+    {
+      "id": 7,
+      "question": "À quoi servaient les canaux creusés dans le travertin ?",
+      "choix": ["À alimenter les fontaines du village", "À irriguer les terres agricoles", "À faire fonctionner les moulins", "À acheminer l'eau potable"],
+      "bonne": 1,
+      "theme": "L'histoire",
+      "explication": "Ces canaux témoignent du génie hydraulique des anciens habitants. Creusés directement dans le travertin, ils permettaient d'acheminer l'eau de la Bresque vers les terres cultivées, souvent difficiles à irriguer dans ce relief accidenté."
+    },
+    {
+      "id": 8,
+      "question": "Quel animal trouve refuge dans les cavités des falaises de travertin ?",
+      "choix": ["Le renard roux", "La loutre", "La chauve-souris (chiroptère)", "Le lézard ocellé"],
+      "bonne": 2,
+      "theme": "La faune",
+      "explication": "Les chauves-souris (chiroptères) s'abritent dans les anfractuosités des falaises de travertin pour dormir et se reproduire. Ces insectivores jouent un rôle crucial dans l'écosystème en régulant les populations d'insectes."
+    },
+    {
+      "id": 9,
+      "question": "Qu'est-ce qu'une fontaine pétrifiante ?",
+      "choix": ["Une source d'eau très froide", "Une source qui dépose du calcaire en solidifiant les objets", "Une fontaine tarie depuis des siècles", "Une source d'eau chaude"],
+      "bonne": 1,
+      "theme": "La roche",
+      "explication": "Une fontaine pétrifiante est une source dont l'eau est tellement chargée en calcaire qu'elle dépose une couche minérale sur tout ce qu'elle touche. C'est ce phénomène qui a progressivement construit la falaise de travertin de Sillans."
+    },
+    {
+      "id": 10,
+      "question": "Quel bâtiment historique est devenu la mairie de Sillans-la-Cascade ?",
+      "choix": ["L'ancienne gare", "L'usine hydroélectrique", "L'ancien château", "Le lavoir communal"],
+      "bonne": 2,
+      "theme": "L'histoire",
+      "explication": "L'ancien château seigneurial, dont les premières mentions datent du Moyen Âge, est aujourd'hui le siège de la mairie de Sillans-la-Cascade. Il témoigne de l'histoire féodale du village et de ses remparts encore visibles."
+    }
+  ]
+}
