@@ -2,6 +2,18 @@
    Sillans pas à pas — Logique principale (Vanilla JS)
    ========================================================= */
 
+/* ---------- 0. Service Worker (cache hors-ligne) ---------- */
+
+// Enregistre le service worker qui met l'app + les médias en cache.
+// Permet un fonctionnement complet sans connexion sur le site.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((err) => {
+      console.warn('Service worker non enregistré :', err);
+    });
+  });
+}
+
 /* ---------- 1. Écran de chargement ---------- */
 
 // Durée d'affichage du loading (en ms) avant de basculer sur l'app.
@@ -40,10 +52,36 @@ function rejouerChargement(duree, suite) {
   }, duree);
 }
 
+/** Sauvegarde l'écran actif pour le restaurer après rechargement. */
+function sauvegarderEcran(nom) {
+  sessionStorage.setItem('ecran-actif', nom);
+}
+
+/** Restaure le dernier écran visité après le loading. */
+function restaurerEcran() {
+  const ecran = sessionStorage.getItem('ecran-actif');
+  if (!ecran) return; // première visite → on laisse la first-page
+
+  // On a déjà passé la first-page : on la masque
+  firstPage.hidden = true;
+  ecranDl.hidden = true;
+
+  if (ecran === 'carte') {
+    allerVersCarte();
+  } else {
+    // accueil / quiz (le quiz en cours n'a pas de sens à reprendre) → page principale
+    main.hidden = false;
+    window.scrollTo(0, 0);
+  }
+}
+
 // Lance la transition une fois la page entièrement chargée,
 // avec un délai minimum pour ne pas couper l'animation trop vite.
 window.addEventListener('load', () => {
-  setTimeout(terminerChargement, DUREE_LOADING);
+  setTimeout(() => {
+    terminerChargement();
+    restaurerEcran();
+  }, DUREE_LOADING);
 });
 
 
@@ -51,6 +89,16 @@ window.addEventListener('load', () => {
 
 // Clé de stockage : indique si le contenu a déjà été mis en cache
 const CLE_CONTENU_PRET = 'silan-contenu-pret';
+// Version des données — incrémenter à chaque modification du JSON
+const VERSION_DONNEES = '44';
+const CLE_VERSION = 'silan-version';
+
+// Si la version stockée est différente, on vide le cache pour forcer le rechargement
+if (localStorage.getItem(CLE_VERSION) !== VERSION_DONNEES) {
+  localStorage.removeItem('silan-contenu');
+  localStorage.removeItem(CLE_CONTENU_PRET);
+  localStorage.setItem(CLE_VERSION, VERSION_DONNEES);
+}
 
 // Chemin du JSON de contenu à précharger
 const FICHIER_CONTENU = 'data/points-interet.json';
@@ -82,13 +130,68 @@ function majProgression(pct) {
  * Précharge réellement le contenu de l'app (JSON) et le met en cache.
  * On le stocke dans le LocalStorage pour un accès hors-ligne ultérieur.
  */
+/**
+ * Convertit lat/lng en coordonnées de tuile (x, y) pour un zoom donné
+ * (projection Web Mercator, standard des cartes en tuiles).
+ */
+function latLngVersTuile(lat, lng, z) {
+  const n = Math.pow(2, z);
+  const x = Math.floor((lng + 180) / 360 * n);
+  const latRad = lat * Math.PI / 180;
+  const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+  return { x, y };
+}
+
+/**
+ * Génère les URLs des tuiles de carte (satellite Esri + labels CartoDB)
+ * couvrant les environs de Sillans-la-Cascade, aux zooms 14 → 17.
+ * Ces tuiles seront mises en cache pour un affichage hors-ligne.
+ * (On s'arrête au zoom 17 : suffisant pour se repérer, et raisonnable en poids.)
+ */
+function urlsTuilesSillans() {
+  // Bounding box autour du circuit (un peu large pour couvrir les déplacements)
+  const NORD = 43.575, SUD = 43.555, OUEST = 6.170, EST = 6.195;
+  const urls = [];
+
+  for (let z = 14; z <= 17; z++) {
+    const coinNO = latLngVersTuile(NORD, OUEST, z);
+    const coinSE = latLngVersTuile(SUD, EST, z);
+    for (let x = coinNO.x; x <= coinSE.x; x++) {
+      for (let y = coinNO.y; y <= coinSE.y; y++) {
+        // Tuile satellite Esri
+        urls.push(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`);
+        // Tuile labels CartoDB (sous-domaine fixe 'a' pour stabilité du cache)
+        urls.push(`https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/${z}/${x}/${y}.png`);
+      }
+    }
+  }
+  return urls;
+}
+
 async function prechargerContenu() {
   try {
     const reponse = await fetch(FICHIER_CONTENU);
     const donnees = await reponse.json();
-    // Mise en cache locale → accessible même sans connexion
+    // Mise en cache locale du JSON → accessible même sans connexion
     localStorage.setItem('silan-contenu', JSON.stringify(donnees));
     localStorage.setItem(CLE_CONTENU_PRET, 'true');
+    localStorage.setItem(CLE_VERSION, VERSION_DONNEES);
+
+    // Médias POI (photos + audios) + tuiles de la carte autour de Sillans
+    const medias = [];
+    donnees.poi.forEach((p) => {
+      if (p.media)  medias.push(p.media);
+      if (p.audio)  medias.push(p.audio);
+    });
+    const aMettreEnCache = medias.concat(urlsTuilesSillans());
+
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'PRECACHE_MEDIAS', urls: aMettreEnCache });
+    } else if (navigator.serviceWorker) {
+      // Le SW n'est pas encore actif : on attend qu'il le soit
+      const reg = await navigator.serviceWorker.ready;
+      if (reg.active) reg.active.postMessage({ type: 'PRECACHE_MEDIAS', urls: aMettreEnCache });
+    }
   } catch (erreur) {
     // En cas d'échec réseau, on continue quand même (l'app reste utilisable)
     console.warn('Préchargement du contenu impossible :', erreur);
@@ -136,6 +239,7 @@ const main = document.getElementById('main');
 function allerVersApp() {
   ecranDl.hidden = true;
   main.hidden = false;
+  sauvegarderEcran('main'); // mémorise qu'on a passé la first-page
   // On remonte en haut de la page Main (au cas où on aurait scrollé avant)
   window.scrollTo(0, 0);
 }
@@ -157,11 +261,10 @@ lienSansDl.addEventListener('click', (evenement) => {
 
 /* ---------- 3. Page principale : FAQ + bouton COMMENCER ---------- */
 
-// FAQ : ouvre/ferme chaque question au clic (accordéon)
+// FAQ : accordéon — chaque question s'ouvre/se ferme au clic
 document.querySelectorAll('.faq-question').forEach((question) => {
   question.addEventListener('click', () => {
-    const item = question.closest('.faq-item');
-    item.classList.toggle('ouvert');
+    question.closest('.faq-item').classList.toggle('ouvert');
   });
 });
 
@@ -182,15 +285,29 @@ const SILLANS_ZOOM = 16;
 // Instance Leaflet (créée une seule fois, au premier affichage de la carte)
 let carte = null;
 
+// Données POI complètes (pour la navigation « prochain point »)
+let donneesPoi = null;
+
+// Registre des marqueurs Leaflet, indexés par id de POI (pour le surlignage)
+let marqueursPoi = {};
+
+// Numéro du point le plus avancé déjà ouvert (0 = aucun → bouton « Commencer »)
+let dernierPointAtteint = 0;
+
 /**
- * Crée une icône Leaflet personnalisée : cercle vert avec numéro blanc.
+ * Crée une icône Leaflet personnalisée : cercle avec numéro blanc.
  * @param {number} numero - numéro du point d'intérêt
  * @param {boolean} visite - true si le point a déjà été visité
+ * @param {boolean} actif - true si c'est le point actuellement sélectionné
  */
-function creerIconePOI(numero, visite) {
-  const couleur = visite ? '#6a8070' : '#2d8a6e';
+function creerIconePOI(numero, visite, actif) {
+  // Le point actif ressort : turquoise vif + plus grand
+  const couleur = actif ? '#3bbfb0' : (visite ? '#6a8070' : '#2d8a6e');
+  const taille = actif ? 1.28 : 1; // facteur d'agrandissement
+  const w = Math.round(36 * taille);
+  const h = Math.round(42 * taille);
   const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="42" viewBox="0 0 36 42">
+    <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 36 42">
       <circle cx="18" cy="18" r="17" fill="${couleur}" stroke="#fff" stroke-width="2.5"/>
       <text x="18" y="23" text-anchor="middle" font-family="Figtree, sans-serif"
             font-size="14" font-weight="600" fill="#fff">${numero}</text>
@@ -198,10 +315,10 @@ function creerIconePOI(numero, visite) {
     </svg>`;
   return L.divIcon({
     html: svg,
-    className: '',
-    iconSize: [36, 42],
-    iconAnchor: [18, 42],
-    popupAnchor: [0, -44],
+    className: actif ? 'marqueur-actif' : '',
+    iconSize: [w, h],
+    iconAnchor: [w / 2, h],
+    popupAnchor: [0, -h - 2],
   });
 }
 
@@ -225,20 +342,84 @@ async function ajouterPOI() {
     }
   }
 
+  donneesPoi = donnees; // conservé pour la navigation « prochain point »
+
+  // Tracer le chemin entre les points dans l'ordre numérique
+  // Des waypoints intermédiaires sont insérés pour adoucir les virages serrés
+  const WAYPOINTS = {
+    // Entre point 7 (Bresque) et point 8 (Grande rue) :
+    // monter tout droit vers le nord, puis virer à gauche vers le 8
+    '7-8': [
+      [43.5670, 6.1826],
+      [43.5677, 6.1818],
+      [43.5684, 6.1810],
+      [43.5679, 6.1804],
+    ],
+  };
+
+  const poisOrdres = [...donnees.poi].sort((a, b) => a.numero - b.numero);
+  const coordsChemin = [];
+  poisOrdres.forEach((poi, i) => {
+    coordsChemin.push(poi.coordonnees);
+    if (i < poisOrdres.length - 1) {
+      const cle = `${poi.numero}-${poisOrdres[i + 1].numero}`;
+      if (WAYPOINTS[cle]) coordsChemin.push(...WAYPOINTS[cle]);
+    }
+  });
+
+  L.polyline(coordsChemin, {
+    color: '#3bbfb0',
+    weight: 3,
+    opacity: 0.7,
+    dashArray: '8 6',
+    lineJoin: 'round',
+    smoothFactor: 2,
+  }).addTo(carte);
+
+  marqueursPoi = {}; // réinitialise le registre des marqueurs
+
   donnees.poi.forEach((poi) => {
-    const icone = creerIconePOI(poi.numero, poi.visite);
+    const icone = creerIconePOI(poi.numero, poi.visite, false);
     const marqueur = L.marker(poi.coordonnees, { icon: icone }).addTo(carte);
+    marqueursPoi[poi.id] = { marqueur, poi }; // mémorisé pour le surlignage
 
     // 1er clic → mini carte ; si mini déjà ouverte sur ce POI → sheet complète
     marqueur.on('click', () => {
+      if (!poiSheet.hidden) return;           // sheet déjà ouverte → rien
+      if (ignorerProchainClicMarqueur) return; // clic vient de la mini card → rien
       if (!poiMini.hidden && poiMiniActif === poi.id) {
-        // Deuxième clic sur le même point → sheet complète
         fermerPoiMini();
         ouvrirPoiSheet(poi);
       } else {
         ouvrirPoiMini(poi);
       }
     });
+  });
+
+  // Précharge les photos des POI en arrière-plan → affichage instantané au clic
+  precharlerImages(donnees.poi);
+}
+
+/** Charge discrètement toutes les photos POI en mémoire (cache navigateur). */
+function precharlerImages(pois) {
+  pois.forEach((p) => {
+    if (p.media) {
+      const img = new Image();
+      img.src = p.media;
+    }
+  });
+}
+
+/**
+ * Surligne le marqueur du POI actif (turquoise + agrandi) et remet
+ * tous les autres dans leur état normal.
+ * @param {string|null} idActif - id du POI à surligner, ou null pour tout réinitialiser
+ */
+function surlignerMarqueur(idActif) {
+  Object.values(marqueursPoi).forEach(({ marqueur, poi }) => {
+    const actif = poi.id === idActif;
+    marqueur.setIcon(creerIconePOI(poi.numero, poi.visite, actif));
+    if (actif) marqueur.setZIndexOffset(500); else marqueur.setZIndexOffset(0);
   });
 }
 
@@ -250,42 +431,122 @@ function initCarte() {
     center: SILLANS_CENTRE,
     zoom: SILLANS_ZOOM,
     zoomControl: false,        // contrôle de zoom déplacé (voir ci-dessous)
-    attributionControl: true,
+    attributionControl: false,
   });
 
+  // Attribution discrète en haut à gauche (sous le header)
+  L.control.attribution({ position: 'topleft', prefix: false })
+    .addAttribution('© Esri · © CARTO')
+    .addTo(carte);
+
   // Fond : imagerie satellite Esri (comme la storymap du Var)
+  // crossOrigin → requêtes CORS alignées sur celles mises en cache (hors-ligne OK)
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
+    crossOrigin: true,
     attribution: 'Imagerie &copy; Esri, Maxar, Earthstar Geographics',
   }).addTo(carte);
 
-  // Couche de labels par-dessus : noms de routes et de lieux pour se repérer
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+  // Couche de labels par-dessus : noms de routes et de lieux pour se repérer.
+  // Sous-domaine fixe 'a' + pas de {r} retina → URLs identiques à celles
+  // mises en cache, pour que les labels s'affichent hors-ligne.
+  L.tileLayer('https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png', {
     maxZoom: 19,
+    crossOrigin: true,
     attribution: '&copy; CARTO',
   }).addTo(carte);
 
   // Pas de contrôle zoom Leaflet — on utilise nos propres boutons HTML
 
+  // Empêche que le scroll/clic sur la mini et la sheet remonte à la carte
+  L.DomEvent.disableScrollPropagation(poiMini);
+  L.DomEvent.disableScrollPropagation(poiSheet);
+  // Empêche Leaflet d'intercepter les clics sur le header (logo retour accueil)
+  L.DomEvent.disableClickPropagation(document.querySelector('#carte-ecran .carte-header'));
+
   // Charge et place les points d'intérêt
   ajouterPOI();
+
+  // Démarrer la géolocalisation
+  demarrerGeolocalisation();
 }
 
 /**
  * Affiche l'écran de la carte et initialise Leaflet si besoin.
+ * Affiche le tuto si c'est la première fois dans la session.
  */
 function allerVersCarte() {
   main.hidden = true;
   carteEcran.hidden = false;
+  sauvegarderEcran('carte');
 
   if (!carte) {
     initCarte();
   } else {
-    // Leaflet a besoin de recalculer sa taille si le conteneur était caché
     carte.invalidateSize();
     carte.setView(SILLANS_CENTRE, SILLANS_ZOOM);
   }
+
+  // Tuto : une seule fois par session
+  if (!sessionStorage.getItem('tuto-vu')) {
+    afficherTuto();
+  }
 }
+
+/* ---------- Tuto d'introduction ---------- */
+
+const tutoOverlay = document.getElementById('tuto-overlay');
+const tutoSlides  = document.querySelectorAll('.tuto-slide');
+const tutoDots    = document.querySelectorAll('.tuto-dot');
+const tutoBtnSuivant = document.getElementById('tuto-btn-suivant');
+const tutoBtnPasser  = document.getElementById('tuto-btn-passer');
+let tutoIndex = 0;
+
+function afficherTuto() {
+  tutoIndex = 0;
+  tutoOverlay.hidden = false;
+  afficherSlide(0);
+
+  // Zoomer sur le point 1 pour montrer le marqueur GPS déjà placé
+  if (carte) carte.setView(COORDS_PT1, 18, { animate: false });
+}
+
+function afficherSlide(index) {
+  tutoSlides.forEach((s, i) => { s.hidden = i !== index; });
+  tutoDots.forEach((d, i) => {
+    d.classList.toggle('tuto-dot--actif', i === index);
+  });
+  const derniere = index === tutoSlides.length - 1;
+  tutoBtnSuivant.textContent = derniere ? 'Commencer !' : 'Suivant';
+}
+
+function fermerTuto() {
+  sessionStorage.setItem('tuto-vu', '1');
+  if (carte) carte.setView(SILLANS_CENTRE, SILLANS_ZOOM, { animate: true });
+  tutoOverlay.style.animation = 'tuto-fondu-sortie 250ms ease forwards';
+  tutoOverlay.addEventListener('animationend', () => {
+    tutoOverlay.hidden = true;
+    tutoOverlay.style.animation = '';
+  }, { once: true });
+}
+
+tutoBtnSuivant.addEventListener('click', () => {
+  if (tutoIndex < tutoSlides.length - 1) {
+    tutoIndex++;
+    afficherSlide(tutoIndex);
+  } else {
+    fermerTuto();
+  }
+});
+
+tutoBtnPasser.addEventListener('click', fermerTuto);
+
+tutoDots.forEach((dot) => {
+  dot.addEventListener('click', () => {
+    tutoIndex = parseInt(dot.dataset.dot);
+    afficherSlide(tutoIndex);
+  });
+});
 
 /* ---------- 5. Mini carte + Bottom sheet POI ---------- */
 
@@ -296,33 +557,38 @@ const poiMini       = document.getElementById('poi-mini');
 const poiMiniTitre  = document.getElementById('poi-mini-titre');
 const poiMiniPhoto  = document.getElementById('poi-mini-photo');
 let poiMiniActif    = null; // id du POI actuellement affiché dans la mini
+let poiMiniData     = null; // objet POI complet (évite de relire le localStorage)
 
 /** Ouvre la mini carte flottante (1er clic). */
 function ouvrirPoiMini(poi) {
   poiMiniActif = poi.id;
+  poiMiniData  = poi; // on garde l'objet complet pour éviter de relire le localStorage
   poiMiniTitre.textContent = `${poi.numero}. ${poi.nom}`;
   poiMiniPhoto.src = poi.media || PHOTO_PLACEHOLDER;
   poiMiniPhoto.alt = poi.nom;
   poiMini.hidden = false;
+  surlignerMarqueur(poi.id); // le point ressort dès le 1er clic
 }
 
 /** Ferme la mini carte. */
 function fermerPoiMini() {
   poiMini.hidden = true;
   poiMiniActif = null;
+  poiMiniData  = null;
+  // On ne réinitialise le surlignage que si aucune sheet n'est ouverte
+  if (poiSheet.hidden) surlignerMarqueur(null);
 }
+
+// Flag pour ignorer le prochain clic sur le marqueur quand la mini ouvre la sheet
+let ignorerProchainClicMarqueur = false;
 
 // Clic sur la mini → ouvre la sheet complète
 poiMini.addEventListener('click', (e) => {
-  // Ignorer le clic si c'est le bouton fermer (géré séparément)
   if (e.target.closest('.poi-mini-fermer')) return;
-  const poi = poiMiniActif;
+  ignorerProchainClicMarqueur = true;
+  setTimeout(() => { ignorerProchainClicMarqueur = false; }, 300);
+  const poiData = poiMiniData; // déjà en mémoire, pas besoin du localStorage
   fermerPoiMini();
-  // Retrouver les données du POI depuis le localStorage
-  const cache = localStorage.getItem('silan-contenu');
-  if (!cache) return;
-  const donnees = JSON.parse(cache);
-  const poiData = donnees.poi.find(p => p.id === poi);
   if (poiData) ouvrirPoiSheet(poiData);
 });
 
@@ -335,9 +601,14 @@ document.querySelector('.poi-mini-fermer').addEventListener('click', (e) => {
 const poiSheet         = document.getElementById('poi-sheet');
 const poiSheetTitre    = document.getElementById('poi-sheet-titre');
 const poiSheetPhoto    = document.getElementById('poi-sheet-photo');
+
 const poiAudioBtn      = document.getElementById('poi-audio-btn');
 const poiAudioLabel    = document.getElementById('poi-audio-label');
-const poiAudioOndes    = document.querySelector('.poi-audio-ondes');
+const poiAudioBarre        = document.getElementById('poi-audio-barre');
+const poiAudioBarreRemplie = document.getElementById('poi-audio-barre-remplie');
+const poiAudioBarreTete    = document.getElementById('poi-audio-barre-tete');
+const poiAudioActuel   = document.getElementById('poi-audio-actuel');
+const poiAudioTotal    = document.getElementById('poi-audio-total');
 const poiTranscriptionBtn  = document.getElementById('poi-transcription-btn');
 const poiTranscription     = document.getElementById('poi-transcription');
 const poiTranscriptionTexte = document.getElementById('poi-transcription-texte');
@@ -345,19 +616,59 @@ const poiPiouTexte     = document.getElementById('poi-piou-texte');
 
 let audioEnCours = null; // instance Audio active
 
+// POI actuellement affiché dans la sheet (pour le bouton "prochain point")
+let poiSheetActuel = null;
+
+/** Met l'icône du bouton audio en mode "play" (pause affichée si lecture). */
+function majIconeAudio(enLecture) {
+  poiAudioBtn.querySelector('.ico-play').style.display  = enLecture ? 'none' : '';
+  poiAudioBtn.querySelector('.ico-pause').style.display = enLecture ? '' : 'none';
+}
+
+/** Formate un nombre de secondes en m:ss. */
+function formaterTemps(s) {
+  if (!isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+/** Met à jour visuellement la barre de progression. */
+function majBarreAudio() {
+  if (!audioEnCours || !audioEnCours.duration) return;
+  const ratio = audioEnCours.currentTime / audioEnCours.duration;
+  // La zone remplie va de 0 à (largeur - 16px de marges) ; on raisonne en calc()
+  poiAudioBarreRemplie.style.width = `calc((100% - 16px) * ${ratio})`;
+  poiAudioBarreTete.style.left = `calc(8px + (100% - 16px) * ${ratio})`;
+  poiAudioActuel.textContent = formaterTemps(audioEnCours.currentTime);
+}
+
 /**
  * Ouvre la bottom sheet pour un POI donné.
  * @param {Object} poi - objet POI du JSON
  */
 function ouvrirPoiSheet(poi) {
+  poiSheetActuel = poi;
+  surlignerMarqueur(poi.id); // le point sélectionné ressort sur la carte
+
+  // Mémorise le point le plus avancé atteint (pour le bouton « Continuer »)
+  if (poi.numero > dernierPointAtteint) {
+    dernierPointAtteint = poi.numero;
+    majBoutonCommencer();
+  }
+
   // Stopper l'audio précédent si besoin
   if (audioEnCours) {
     audioEnCours.pause();
     audioEnCours = null;
   }
-  poiAudioOndes.classList.remove('lecture');
-  poiAudioBtn.querySelector('.ico-play').style.display  = '';
-  poiAudioBtn.querySelector('.ico-pause').style.display = 'none';
+  majIconeAudio(false);
+
+  // Réinitialiser la barre
+  poiAudioBarreRemplie.style.width = '0%';
+  poiAudioBarreTete.style.left = '8px';
+  poiAudioActuel.textContent = '0:00';
+  poiAudioTotal.textContent = '0:00';
 
   // Remplir le contenu
   poiSheetTitre.textContent = `${poi.numero}. ${poi.nom}`;
@@ -365,20 +676,53 @@ function ouvrirPoiSheet(poi) {
   poiSheetPhoto.alt = poi.nom;
   poiAudioLabel.textContent = `Audio ${poi.numero}`;
 
-  // Transcription = description + anecdote
-  const transcription = [poi.description, poi.anecdote].filter(Boolean).join('\n\n');
+  // Charger le fichier audio du POI (livre audio)
+  if (poi.audio) {
+    audioEnCours = new Audio(poi.audio);
+    poiAudioBtn.disabled = false;
+    audioEnCours.addEventListener('loadedmetadata', () => {
+      poiAudioTotal.textContent = formaterTemps(audioEnCours.duration);
+    });
+    audioEnCours.addEventListener('timeupdate', majBarreAudio);
+    audioEnCours.addEventListener('ended', () => {
+      majIconeAudio(false);
+      poiAudioBarreRemplie.style.width = '0%';
+      poiAudioBarreTete.style.left = '8px';
+      poiAudioActuel.textContent = '0:00';
+    });
+  } else {
+    poiAudioBtn.disabled = true; // pas d'audio pour ce point
+  }
+
+  // Transcription = texte exact de l'audio (sinon fallback description + anecdote)
+  const transcription = poi.transcription
+    || [poi.description, poi.anecdote].filter(Boolean).join('\n\n');
   poiTranscriptionTexte.textContent = transcription;
   poiTranscription.hidden = true;
   poiTranscriptionBtn.textContent = 'Afficher la transcription';
 
-  // Conseil de Piou : anecdote ou texte générique
-  poiPiouTexte.textContent = poi.anecdote
+  // Conseil de Piou : message propre à chaque point (sinon anecdote, sinon générique)
+  poiPiouTexte.textContent = poi.conseil
+    || poi.anecdote
     || 'Observe bien ton environnement et respecte la nature autour de toi.';
 
-  // Afficher la sheet
+  // Bouton d'action : "Prochain point" sauf au dernier POI → "Testez vos connaissances"
+  const estDernier = poiSuivant(poi) === null;
+  document.getElementById('poi-btn-action-texte').textContent =
+    estDernier ? 'Testez vos connaissances' : 'Prochain point';
+
+  // Afficher la sheet (en nettoyant tout résidu d'animation/swipe précédent)
+  const panneau = document.querySelector('.poi-sheet-panneau');
+  panneau.classList.remove('slide-down');
+  panneau.style.transform = '';
   poiSheet.hidden = false;
-  // Scroller en haut du panneau
-  document.querySelector('.poi-sheet-panneau').scrollTop = 0;
+  panneau.scrollTop = 0;
+}
+
+/** Renvoie le POI de numéro suivant, ou null si c'est le dernier. */
+function poiSuivant(poi) {
+  if (!donneesPoi) return null;
+  return donneesPoi.poi.find(p => p.numero === poi.numero + 1) || null;
 }
 
 /** Ferme la bottom sheet avec animation slide-down. */
@@ -387,7 +731,9 @@ function fermerPoiSheet() {
     audioEnCours.pause();
     audioEnCours = null;
   }
-  poiAudioOndes.classList.remove('lecture');
+  majIconeAudio(false);
+  surlignerMarqueur(null);  // remet tous les marqueurs en état normal
+  poiSheetActuel = null;
   const panneau = document.querySelector('.poi-sheet-panneau');
   panneau.classList.add('slide-down');
   panneau.addEventListener('animationend', () => {
@@ -401,27 +747,43 @@ document.querySelector('.poi-sheet-fermer').addEventListener('click', fermerPoiS
 // Fermer via l'overlay
 document.querySelector('.poi-sheet-overlay').addEventListener('click', fermerPoiSheet);
 
-// ---- Swipe vertical sur la bottom sheet ----
+// ---- Swipe sur la bottom sheet ----
+// Vertical (bas) → fermer ; horizontal (gauche) → point d'intérêt suivant
 (function() {
   const panneau = document.querySelector('.poi-sheet-panneau');
-  let startY = 0;
-  let currentY = 0;
+  let startX = 0, startY = 0, currentX = 0, currentY = 0;
   let isDragging = false;
+  let direction = null; // 'v' (vertical) ou 'h' (horizontal), figé après le 1er mouvement
 
   panneau.addEventListener('touchstart', (e) => {
-    // Swipe uniquement si on est en haut du scroll
-    if (panneau.scrollTop > 0) return;
+    startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
+    currentX = startX;
+    currentY = startY;
     isDragging = true;
+    direction = null;
     panneau.style.transition = 'none';
   }, { passive: true });
 
   panneau.addEventListener('touchmove', (e) => {
     if (!isDragging) return;
+    currentX = e.touches[0].clientX;
     currentY = e.touches[0].clientY;
-    const delta = currentY - startY;
-    if (delta > 0) {
-      panneau.style.transform = `translateY(${delta}px)`;
+    const dx = currentX - startX;
+    const dy = currentY - startY;
+
+    // Détermine la direction dominante au premier mouvement significatif
+    if (!direction && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      direction = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+    }
+
+    if (direction === 'v') {
+      // Glissement vers le bas seulement si on est en haut du scroll
+      if (panneau.scrollTop > 0) { isDragging = false; return; }
+      if (dy > 0) panneau.style.transform = `translateY(${dy}px)`;
+    } else if (direction === 'h') {
+      // Glissement horizontal (retour visuel léger)
+      panneau.style.transform = `translateX(${dx}px)`;
     }
   }, { passive: true });
 
@@ -429,12 +791,19 @@ document.querySelector('.poi-sheet-overlay').addEventListener('click', fermerPoi
     if (!isDragging) return;
     isDragging = false;
     panneau.style.transition = '';
-    const delta = currentY - startY;
-    if (delta > 80) {
-      panneau.style.transform = '';
+    const dx = currentX - startX;
+    const dy = currentY - startY;
+    panneau.style.transform = '';
+
+    if (direction === 'v' && dy > 80) {
       fermerPoiSheet();
-    } else {
-      panneau.style.transform = '';
+    } else if (direction === 'h' && dx < -70) {
+      // Swipe vers la gauche → point suivant (ou quiz si dernier)
+      const suivant = poiSheetActuel ? poiSuivant(poiSheetActuel) : null;
+      if (suivant) {
+        if (carte) carte.setView(suivant.coordonnees, carte.getZoom(), { animate: true });
+        ouvrirPoiSheet(suivant);
+      }
     }
   });
 })();
@@ -442,24 +811,60 @@ document.querySelector('.poi-sheet-overlay').addEventListener('click', fermerPoi
 // Bouton play/pause audio
 poiAudioBtn.addEventListener('click', () => {
   if (!audioEnCours) return; // pas encore de fichier audio
-
   if (audioEnCours.paused) {
     audioEnCours.play();
-    poiAudioOndes.classList.add('lecture');
-    poiAudioBtn.querySelector('.ico-play').style.display  = 'none';
-    poiAudioBtn.querySelector('.ico-pause').style.display = '';
+    majIconeAudio(true);
   } else {
     audioEnCours.pause();
-    poiAudioOndes.classList.remove('lecture');
-    poiAudioBtn.querySelector('.ico-play').style.display  = '';
-    poiAudioBtn.querySelector('.ico-pause').style.display = 'none';
+    majIconeAudio(false);
   }
 });
 
-// Bouton quiz → ouvre l'écran quiz
-document.getElementById('poi-btn-quiz').addEventListener('click', () => {
-  fermerPoiSheet();
-  ouvrirQuiz();
+// ---- Scrub de la barre de progression (clic + glisser au doigt) ----
+(function() {
+  let drag = false;
+
+  // Calcule la position 0→1 d'un événement par rapport à la zone utile (hors marges 8px)
+  function positionDepuisEvent(e) {
+    const rect = poiAudioBarre.getBoundingClientRect();
+    const marge = 8;
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left - marge;
+    const utile = rect.width - marge * 2;
+    return Math.min(1, Math.max(0, x / utile));
+  }
+
+  function appliquer(e) {
+    if (!audioEnCours || !audioEnCours.duration) return;
+    const ratio = positionDepuisEvent(e);
+    audioEnCours.currentTime = ratio * audioEnCours.duration;
+    majBarreAudio();
+  }
+
+  // Souris
+  poiAudioBarre.addEventListener('mousedown', (e) => { drag = true; appliquer(e); });
+  window.addEventListener('mousemove', (e) => { if (drag) appliquer(e); });
+  window.addEventListener('mouseup', () => { drag = false; });
+
+  // Tactile
+  poiAudioBarre.addEventListener('touchstart', (e) => { drag = true; appliquer(e); }, { passive: true });
+  poiAudioBarre.addEventListener('touchmove', (e) => { if (drag) appliquer(e); }, { passive: true });
+  poiAudioBarre.addEventListener('touchend', () => { drag = false; });
+})();
+
+// Bouton d'action : « Prochain point » ou « Testez vos connaissances » au dernier
+document.getElementById('poi-btn-action').addEventListener('click', () => {
+  const suivant = poiSheetActuel ? poiSuivant(poiSheetActuel) : null;
+  if (suivant) {
+    // Recentre la carte et remplace directement le contenu de la sheet
+    // (pas de fermeture/réouverture animée pour éviter tout conflit de timing)
+    if (carte) carte.setView(suivant.coordonnees, carte.getZoom(), { animate: true });
+    ouvrirPoiSheet(suivant);
+    document.querySelector('.poi-sheet-panneau').scrollTop = 0;
+  } else {
+    // Dernier point → quiz
+    fermerPoiSheet();
+    ouvrirQuiz();
+  }
 });
 
 // Afficher / masquer la transcription
@@ -477,9 +882,84 @@ document.getElementById('btn-zoom-out').addEventListener('click', () => {
   if (carte) carte.zoomOut();
 });
 
-// Bouton recentrer : ramène la carte sur le circuit
+// ---- Géolocalisation ----
+
+/* INTERRUPTEUR :
+   true  → vraie position GPS du visiteur (usage réel sur le terrain)
+   false → point fixe sur le point 1 (pratique pour les présentations hors site) */
+const GEOLOCALISATION_ACTIVE = true;
+
+const COORDS_PT1 = [43.5669, 6.1803];
+
+let positionGPS  = COORDS_PT1; // dernière position connue (pour le bouton recentrer)
+let marqueurGPS  = null;       // marqueur du point bleu
+
+/** Crée l'icône du point GPS (cercle turquoise pulsant). */
+function creerIconeGPS() {
+  return L.divIcon({
+    html: `<div class="gps-point"><div class="gps-pulse"></div></div>`,
+    className: '',
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
+  });
+}
+
+/** Place ou déplace le marqueur de position. */
+function placerMarqueurGPS(coords) {
+  positionGPS = coords;
+  if (!marqueurGPS) {
+    marqueurGPS = L.marker(coords, { icon: creerIconeGPS(), zIndexOffset: 1000 }).addTo(carte);
+  } else {
+    marqueurGPS.setLatLng(coords);
+  }
+  document.getElementById('btn-recentrer').classList.add('gps-actif');
+}
+
+/** Démarre le suivi de position : GPS réel si activé, sinon point fixe sur le point 1. */
+function demarrerGeolocalisation() {
+  // Point de départ : toujours le point 1 (visible immédiatement)
+  placerMarqueurGPS(COORDS_PT1);
+
+  if (!GEOLOCALISATION_ACTIVE || !('geolocation' in navigator)) return;
+
+  // Suit la vraie position du visiteur et déplace le point bleu en temps réel
+  navigator.geolocation.watchPosition(
+    (pos) => {
+      placerMarqueurGPS([pos.coords.latitude, pos.coords.longitude]);
+    },
+    () => { /* permission refusée ou erreur : on garde le point 1 */ },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+  );
+}
+
+// Bouton recentrer : centre sur la position connue (réelle ou point 1)
 document.getElementById('btn-recentrer').addEventListener('click', () => {
-  if (carte) carte.setView(SILLANS_CENTRE, SILLANS_ZOOM, { animate: true });
+  if (!carte) return;
+  carte.setView(positionGPS, SILLANS_ZOOM, { animate: true });
+});
+
+/** Met à jour le libellé du bouton : « Commencer » au départ, « Continuer » ensuite. */
+function majBoutonCommencer() {
+  const span = document.querySelector('#btn-commencer-parcours .btn-commencer-texte');
+  if (span) span.textContent = dernierPointAtteint >= 1 ? 'Continuer' : 'Commencer';
+}
+
+// Bouton « Commencer / Continuer » : ouvre le point 1, ou le dernier point atteint
+document.getElementById('btn-commencer-parcours').addEventListener('click', () => {
+  if (!donneesPoi) return;
+  const numCible = dernierPointAtteint >= 1 ? dernierPointAtteint : 1;
+  const cible = donneesPoi.poi.find(p => p.numero === numCible);
+  if (!cible) return;
+  if (carte) carte.setView(cible.coordonnees, carte.getZoom(), { animate: true });
+  ouvrirPoiSheet(cible);
+});
+
+// Logo empreinte (header carte) → retour à l'écran d'accueil
+document.querySelector('#carte-ecran .carte-header-empreinte').addEventListener('click', () => {
+  sauvegarderEcran('main');
+  carteEcran.hidden = true;
+  main.hidden = false;
+  window.scrollTo(0, 0);
 });
 
 // ---- Helpers de transition d'écrans ----
@@ -510,6 +990,7 @@ function allerAuQuiz(depuisMain) {
  * l'accueil entre par la gauche.
  */
 function retourAuMain() {
+  sauvegarderEcran('main');
   quizEcran.classList.add('slide-sortir');
   quizEcran.addEventListener('animationend', () => {
     quizEcran.classList.remove('slide-sortir');
@@ -559,7 +1040,19 @@ const PERIMETRE_TIMER = 276.5; // 2 × π × 44
  * Charge le JSON du quiz et ouvre l'écran intro.
  * @param {boolean} avecSlide - true si on vient de l'accueil (slide), false si depuis la carte ou le POI sheet
  */
+/** Charge le JSON du quiz (une seule fois). */
+async function chargerQuiz() {
+  if (quizDonnees) return;
+  try {
+    const rep = await fetch('data/quiz.json');
+    quizDonnees = await rep.json();
+  } catch {
+    quizDonnees = { questions: [] };
+  }
+}
+
 async function ouvrirQuiz(avecSlide = false) {
+  sauvegarderEcran('quiz');
   // Réinitialiser les sous-écrans
   quizIntro.hidden    = false;
   quizQuestion.hidden = true;
@@ -575,22 +1068,21 @@ async function ouvrirQuiz(avecSlide = false) {
   }
 
   // Charger les questions si pas encore fait
-  if (!quizDonnees) {
-    try {
-      const rep = await fetch('data/quiz.json');
-      quizDonnees = await rep.json();
-    } catch {
-      quizDonnees = { questions: [] };
-    }
-  }
+  await chargerQuiz();
 }
 
-/** Démarre le quiz (depuis l'intro). */
-function demarrerQuiz() {
+/** Démarre le quiz (depuis l'intro ou en rejouant). */
+async function demarrerQuiz() {
+  // Si les questions ne sont pas encore chargées (réseau lent), on attend
+  if (!quizDonnees || !quizDonnees.questions || quizDonnees.questions.length === 0) {
+    await chargerQuiz();
+    if (!quizDonnees.questions || quizDonnees.questions.length === 0) return;
+  }
   quizIndex    = 0;
   quizScore    = 0;
   quizReponses = [];
   quizIntro.hidden    = true;
+  quizResult.hidden   = true;
   quizQuestion.hidden = false;
   afficherQuestion();
 }
@@ -687,12 +1179,11 @@ function afficherResultat() {
   else if (pct < 0.7) msg = 'Pas mal ! Tu progresses bien.';
   document.getElementById('quiz-result-message').textContent = msg;
 
-  // Arc de score animé
-  const perimetre = 326.7;
+  // Arc de score animé (même périmètre que le cercle de téléchargement : 2 × π × 52)
   const arc = document.getElementById('quiz-score-arc');
-  arc.style.strokeDashoffset = perimetre;
+  arc.style.strokeDashoffset = PERIMETRE;
   setTimeout(() => {
-    arc.style.strokeDashoffset = perimetre * (1 - quizScore / total);
+    arc.style.strokeDashoffset = PERIMETRE * (1 - quizScore / total);
   }, 100);
 
   // Récap question par question
@@ -738,20 +1229,31 @@ function afficherResultat() {
 }
 
 // Sélection d'un choix
+function selectionnerChoix(btn) {
+  if (btn.disabled) return;
+  document.querySelectorAll('.quiz-choix').forEach(b => b.classList.remove('selectionne'));
+  btn.classList.add('selectionne');
+  quizChoixFait = parseInt(btn.dataset.idx);
+  document.getElementById('quiz-btn-valider').disabled = false;
+}
+
 document.querySelectorAll('.quiz-choix').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.quiz-choix').forEach(b => b.classList.remove('selectionne'));
-    btn.classList.add('selectionne');
-    quizChoixFait = parseInt(btn.dataset.idx);
-    document.getElementById('quiz-btn-valider').disabled = false;
-  });
+  btn.addEventListener('click', () => selectionnerChoix(btn));
+  btn.addEventListener('touchend', (e) => { e.preventDefault(); selectionnerChoix(btn); });
 });
 
-// Valider
-document.getElementById('quiz-btn-valider').addEventListener('click', () => {
-  if (quizChoixFait === -1) return;
+// Valider — protégé contre le double déclenchement touch + click
+let validationEnCours = false;
+function declencherValidation() {
+  if (validationEnCours || quizChoixFait === -1) return;
+  validationEnCours = true;
   validerQuestion();
-});
+  // Délai court (anti double-tap), libéré bien avant l'affichage de la question suivante
+  setTimeout(() => { validationEnCours = false; }, 350);
+}
+const btnValiderEl = document.getElementById('quiz-btn-valider');
+btnValiderEl.addEventListener('click', declencherValidation);
+btnValiderEl.addEventListener('touchend', (e) => { e.preventDefault(); declencherValidation(); });
 
 // Commencer le quiz depuis l'intro
 document.getElementById('quiz-btn-commencer').addEventListener('click', demarrerQuiz);
@@ -761,6 +1263,8 @@ document.getElementById('quiz-btn-rejouer').addEventListener('click', demarrerQu
 
 // Retour à la carte depuis le résultat
 document.getElementById('quiz-btn-accueil').addEventListener('click', () => {
+  clearInterval(quizTimerInterval);
+  sauvegarderEcran('carte');
   quizEcran.hidden = true;
   carteEcran.hidden = false;
   if (carte) carte.invalidateSize();
